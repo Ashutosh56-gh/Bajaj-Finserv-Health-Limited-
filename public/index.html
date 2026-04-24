@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BFHL Node Analyzer</title>
+  <meta name="description" content="Hierarchical Tree Processing Engine — analyze directed graph edges, build trees, and detect cycles." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Fira Code', monospace;
+      background: #050d1a;
+      color: #e0e6ed;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 2rem 1rem;
+      background-image:
+        radial-gradient(ellipse at 10% 0%, rgba(0,229,255,0.07) 0%, transparent 55%),
+        radial-gradient(ellipse at 90% 100%, rgba(0,229,255,0.05) 0%, transparent 55%);
+    }
+
+    .container { max-width: 960px; width: 100%; }
+
+    /* ── Header ── */
+    .header { text-align: center; margin-bottom: 2.5rem; }
+    .header h1 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #00e5ff 0%, #00b0ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.02em;
+    }
+    .header p { color: #5a7a90; font-size: 0.85rem; margin-top: 0.4rem; letter-spacing: 0.08em; text-transform: uppercase; }
+
+    /* ── Card ── */
+    .card {
+      background: rgba(8, 20, 38, 0.85);
+      border: 1px solid rgba(0,229,255,0.15);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    /* ── Input Section ── */
+    .input-label { font-size: 0.8rem; color: #5a7a90; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+    textarea {
+      width: 100%;
+      background: rgba(0,10,25,0.8);
+      border: 1px solid rgba(0,229,255,0.2);
+      border-radius: 8px;
+      color: #e0e6ed;
+      font-family: 'Fira Code', monospace;
+      font-size: 0.9rem;
+      padding: 1rem;
+      resize: vertical;
+      min-height: 110px;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    textarea:focus { outline: none; border-color: #00e5ff; box-shadow: 0 0 0 3px rgba(0,229,255,0.12); }
+    .helper { font-size: 0.72rem; color: #3e5e72; margin-top: 0.4rem; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 1rem;
+      padding: 0.7rem 2rem;
+      background: linear-gradient(135deg, #00e5ff, #00b0ff);
+      color: #050d1a;
+      font-family: 'Fira Code', monospace;
+      font-weight: 700;
+      font-size: 0.85rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.2s;
+      letter-spacing: 0.04em;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,229,255,0.25); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(5,13,26,0.3); border-top-color: #050d1a; border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-inline { color: #ff5252; font-size: 0.8rem; margin-top: 0.5rem; }
+
+    /* ── Result animations ── */
+    .result-section { animation: fadeSlideUp 0.45s ease-out both; }
+    @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ── Identity Row ── */
+    .id-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+    .id-item .id-label { font-size: 0.65rem; color: #3e5e72; text-transform: uppercase; letter-spacing: 0.12em; }
+    .id-item .id-value { font-size: 0.9rem; color: #00e5ff; margin-top: 0.2rem; word-break: break-all; }
+
+    /* ── Summary Grid ── */
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; }
+    .summary-item { text-align: center; padding: 1rem; background: rgba(0,229,255,0.04); border: 1px solid rgba(0,229,255,0.1); border-radius: 8px; }
+    .summary-item .s-label { font-size: 0.65rem; color: #3e5e72; text-transform: uppercase; letter-spacing: 0.1em; }
+    .summary-item .s-value { font-size: 1.8rem; font-weight: 700; color: #00e5ff; margin-top: 0.3rem; }
+
+    /* ── Hierarchy Cards ── */
+    .hier-card { background: rgba(0,10,25,0.5); border: 1px solid rgba(0,229,255,0.1); border-radius: 10px; padding: 1.25rem; margin-bottom: 1rem; }
+    .hier-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+    .badge { padding: 0.2rem 0.7rem; border-radius: 4px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; }
+    .badge-tree { background: rgba(0,229,100,0.15); color: #00e564; border: 1px solid rgba(0,229,100,0.25); }
+    .badge-cycle { background: rgba(255,82,82,0.15); color: #ff5252; border: 1px solid rgba(255,82,82,0.25); }
+    .badge-depth { background: rgba(0,176,255,0.12); color: #00b0ff; border: 1px solid rgba(0,176,255,0.2); }
+    .hier-title { font-size: 1rem; font-weight: 600; color: #c0d0dd; }
+
+    .ascii-tree { font-size: 0.85rem; line-height: 1.6; color: #8aa8be; white-space: pre; overflow-x: auto; }
+    .cycle-msg { color: #ff5252; font-size: 0.85rem; }
+
+    /* ── Pills ── */
+    .section-title { font-size: 0.8rem; color: #5a7a90; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.75rem; }
+    .pill-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .pill { padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.78rem; }
+    .pill-red { background: rgba(255,82,82,0.15); color: #ff8a80; border: 1px solid rgba(255,82,82,0.25); }
+    .pill-orange { background: rgba(255,171,64,0.15); color: #ffcc80; border: 1px solid rgba(255,171,64,0.25); }
+
+    /* ── Error Card ── */
+    .error-card { background: rgba(255,82,82,0.08); border: 1px solid rgba(255,82,82,0.3); border-radius: 12px; padding: 1.25rem; color: #ff5252; }
+
+    /* ── Responsive ── */
+    @media (max-width: 600px) {
+      .header h1 { font-size: 1.5rem; }
+      .card { padding: 1rem; }
+      .summary-item .s-value { font-size: 1.4rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <h1>BFHL Node Analyzer</h1>
+      <p>Hierarchical Tree Processing Engine</p>
+    </header>
+
+    <!-- Input -->
+    <div class="card" id="input-card">
+      <div class="input-label">Node Data</div>
+      <textarea id="input-area" placeholder='["A->B", "A->C", "B->D"]'></textarea>
+      <div class="helper">Enter a JSON array or comma-separated values like A->B, A->C</div>
+      <div id="inline-error" class="error-inline" style="display:none;"></div>
+      <button class="btn" id="analyze-btn" onclick="handleAnalyze()">
+        <span id="btn-text">▶ ANALYZE</span>
+        <span id="btn-spinner" class="spinner" style="display:none;"></span>
+      </button>
+    </div>
+
+    <!-- Results -->
+    <div id="results" style="display:none;"></div>
+
+    <!-- Global Error -->
+    <div id="global-error" class="error-card" style="display:none;"></div>
+  </div>
+
+  <script>
+    // ── Input Parser ──
+    function parseInput(raw) {
+      const trimmed = raw.trim();
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) return parsed;
+      } catch (_) {}
+      return trimmed.split(',').map(s => s.trim()).filter(Boolean);
+    }
+
+    // ── Submit Handler ──
+    async function handleAnalyze() {
+      const textarea = document.getElementById('input-area');
+      const inlineErr = document.getElementById('inline-error');
+      const globalErr = document.getElementById('global-error');
+      const resultsDiv = document.getElementById('results');
+      const btn = document.getElementById('analyze-btn');
+      const btnText = document.getElementById('btn-text');
+      const btnSpinner = document.getElementById('btn-spinner');
+
+      inlineErr.style.display = 'none';
+      globalErr.style.display = 'none';
+      resultsDiv.style.display = 'none';
+
+      const raw = textarea.value;
+      if (!raw.trim()) {
+        inlineErr.textContent = 'Please enter node data before analyzing.';
+        inlineErr.style.display = 'block';
+        return;
+      }
+
+      const data = parseInput(raw);
+
+      btn.disabled = true;
+      btnText.textContent = 'ANALYZING…';
+      btnSpinner.style.display = 'inline-block';
+
+      try {
+        const res = await fetch('/bfhl', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ data }),
+        });
+        if (!res.ok) throw new Error(`Server returned ${res.status}`);
+        const json = await res.json();
+        renderResults(json);
+      } catch (err) {
+        globalErr.textContent = '⚠ ' + err.message;
+        globalErr.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = '▶ ANALYZE';
+        btnSpinner.style.display = 'none';
+      }
+    }
+
+    // ── Render Results ──
+    function renderResults(data) {
+      const div = document.getElementById('results');
+      let html = '<div class="result-section">';
+
+      // Identity Card
+      html += `<div class="card"><div class="id-grid">
+        <div class="id-item"><div class="id-label">User ID</div><div class="id-value">${esc(data.user_id)}</div></div>
+        <div class="id-item"><div class="id-label">Email</div><div class="id-value">${esc(data.email_id)}</div></div>
+        <div class="id-item"><div class="id-label">Roll Number</div><div class="id-value">${esc(data.college_roll_number)}</div></div>
+      </div></div>`;
+
+      // Summary
+      const s = data.summary;
+      html += `<div class="card"><div class="summary-grid">
+        <div class="summary-item"><div class="s-label">Total Trees</div><div class="s-value">${s.total_trees}</div></div>
+        <div class="summary-item"><div class="s-label">Total Cycles</div><div class="s-value">${s.total_cycles}</div></div>
+        <div class="summary-item"><div class="s-label">Largest Tree Root</div><div class="s-value">${s.largest_tree_root ?? 'N/A'}</div></div>
+      </div></div>`;
+
+      // Hierarchies
+      if (data.hierarchies.length) {
+        html += '<div class="card"><div class="section-title">Hierarchies</div>';
+        for (const h of data.hierarchies) {
+          const isCycle = !!h.has_cycle;
+          html += '<div class="hier-card"><div class="hier-header">';
+          html += isCycle
+            ? `<span class="badge badge-cycle">CYCLE</span><span class="hier-title">${esc(h.root)}</span>`
+            : `<span class="badge badge-tree">TREE</span><span class="hier-title">${esc(h.root)}</span><span class="badge badge-depth">depth ${h.depth}</span>`;
+          html += '</div>';
+          if (isCycle) {
+            html += '<div class="cycle-msg">⟳ Cycle detected — no tree structure</div>';
+          } else {
+            html += `<div class="ascii-tree">${renderAsciiTree(h.tree)}</div>`;
+          }
+          html += '</div>';
+        }
+        html += '</div>';
+      }
+
+      // Invalid Entries
+      if (data.invalid_entries.length) {
+        html += `<div class="card"><div class="section-title">${data.invalid_entries.length} invalid entr${data.invalid_entries.length === 1 ? 'y' : 'ies'}</div><div class="pill-list">`;
+        for (const e of data.invalid_entries) html += `<span class="pill pill-red">${esc(e || '""')}</span>`;
+        html += '</div></div>';
+      }
+
+      // Duplicate Edges
+      if (data.duplicate_edges.length) {
+        html += `<div class="card"><div class="section-title">${data.duplicate_edges.length} duplicate edge${data.duplicate_edges.length === 1 ? '' : 's'}</div><div class="pill-list">`;
+        for (const e of data.duplicate_edges) html += `<span class="pill pill-orange">${esc(e)}</span>`;
+        html += '</div></div>';
+      }
+
+      html += '</div>';
+      div.innerHTML = html;
+      div.style.display = 'block';
+    }
+
+    // ── ASCII Tree Renderer ──
+    function renderAsciiTree(treeObj) {
+      const roots = Object.keys(treeObj);
+      if (!roots.length) return '';
+      const root = roots[0];
+      const lines = [esc(root)];
+      buildLines(treeObj[root], '', lines);
+      return lines.join('\n');
+    }
+
+    function buildLines(node, prefix, lines) {
+      const keys = Object.keys(node).sort();
+      keys.forEach((key, i) => {
+        const isLast = i === keys.length - 1;
+        const connector = isLast ? '└── ' : '├── ';
+        lines.push(prefix + connector + esc(key));
+        const childPrefix = prefix + (isLast ? '    ' : '│   ');
+        buildLines(node[key], childPrefix, lines);
+      });
+    }
+
+    function esc(s) {
+      const d = document.createElement('div');
+      d.textContent = String(s);
+      return d.innerHTML;
+    }
+  </script>
+</body>
+</html>
